@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "实验 Live",
+    "description": "实时湿实验数字孪生与自动化移液工作站监控面板：集成 Three.js 3D 机械臂与 96 孔板态势、Nano Banana 光学视觉巡检、实时遥测与 DSH 主 Agent 异常自动唤醒闭环。",
+    "detail": "README.md"
+  }
+}

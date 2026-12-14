@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Lab Live",
+    "description": "Real-time wet-lab digital twin and automated liquid-handling workstation monitor with a Three.js 3D deck, Nano Banana optical camera captures, live telemetry, and autonomous DSH agent alert wakeup.",
+    "detail": "README_en.md"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "lab-live/1.0",
+  "model": "gemini-nano-banana-3",
+  "source": "banana-preset",
+  "assets": [
+    {
+      "id": "workstation-overview",
+      "filename": "workstation-overview.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "overhead",
+      "focusWell": null,
+      "width": 1344,
+      "height": 756,
+      "bytes": 698013,
+      "caption": "Automated 8-channel robotic liquid-handling workstation overhead calibration view",
+      "prompt": "Photorealistic angled overhead optical camera view of a precision automated biotech liquid-handling robotic gantry workstation inside a cleanroom wet lab — anodized aluminum & white gantry arm with an 8-channel stainless steel pipettor head hovering over a deck containing sterile pipette tip racks, reagent troughs, and a crystal-clear 96-well SBS microplate, subtle cool LED deck illumination, clinical industrial photography. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    },
+    {
+      "id": "plate-dispensing",
+      "filename": "plate-dispensing.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "overhead",
+      "focusWell": null,
+      "width": 1344,
+      "height": 756,
+      "bytes": 865695,
+      "caption": "96-well ELISA microplate active gradient dispensing capture",
+      "prompt": "Photorealistic macro overhead optical inspection camera view of a transparent 96-well ELISA microplate on a dark anodized deck mid-dispensing, an 8-channel pipette head lowering clear tips into row C, wells showing realistic liquid menisci transitioning smoothly from clear to amber-gold and cyan-teal reagent dilutions, crisp laboratory macro lighting. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    },
+    {
+      "id": "well-bubble-anomaly",
+      "filename": "well-bubble-anomaly.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "well_closeup",
+      "focusWell": "C4",
+      "width": 1344,
+      "height": 756,
+      "bytes": 843823,
+      "caption": "Well C4 high-magnification QC capture: trapped air bubble & meniscus shortfall",
+      "prompt": "High-magnification optical quality-control camera close-up of a transparent 96-well microplate centered clearly on well C4, showing an unmistakable air bubble trapped on the liquid meniscus and noticeably lower liquid fill volume in well C4 compared to properly filled amber-tinted adjacent wells B4, C3, C5, D4, crisp lab machine-vision photography. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    },
+    {
+      "id": "incubator-telemetry-view",
+      "filename": "incubator-telemetry-view.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "incubator",
+      "focusWell": null,
+      "width": 1344,
+      "height": 756,
+      "bytes": 586485,
+      "caption": "Automated CO2 microplate incubator chamber optical telemetry view",
+      "prompt": "Photorealistic interior camera view inside a stainless-steel automated CO2 microplate incubator chamber holding a 96-well assay plate on a heated aluminum carrier shelf, subtle glowing cyan temperature/CO2 optical sensor LEDs and fine brushed metal reflections, authentic biotech lab hardware photography. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    },
+    {
+      "id": "plate-fluorescence-scan",
+      "filename": "plate-fluorescence-scan.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "plate_scan",
+      "focusWell": null,
+      "width": 1344,
+      "height": 756,
+      "bytes": 589858,
+      "caption": "96-well ELISA & fluorescence microplate reader dose-response optical scan",
+      "prompt": "High-contrast overhead microplate reader optical imaging capture of a 96-well ELISA and fluorescence assay plate illuminated from below on a dark optical stage, showing a clean column-wise dose-response gradient from deep emerald-cyan fluorescence through luminous teal to dim navy across columns 1 to 12, crisp scientific imaging. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    },
+    {
+      "id": "arm-torque-hold",
+      "filename": "arm-torque-hold.jpg",
+      "mimeType": "image/jpeg",
+      "camera": "arm_closeup",
+      "focusWell": null,
+      "width": 1344,
+      "height": 756,
+      "bytes": 578878,
+      "caption": "Robotic gantry Z-axis actuator halted in torque safety-stop hold",
+      "prompt": "Close-up industrial camera view of a precision automated liquid-handling robotic arm Z-axis actuator head halted in protective safety stop just above a 96-tip rack, subtle amber warning ring LED glowing on the actuator collar, brushed aluminum rails and optical encoder scale visible, authentic wet-lab automation photography. Crisp, realistic, cleanroom scientific photography with no watermarks or fake UI text overlays."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+
+# IMPORTANT: Never ignore lib/ or assets/
+# DSH installs Git plugins directly from commits and requires prebuilt lib/index.js, lib/client.js, and bundled assets/.

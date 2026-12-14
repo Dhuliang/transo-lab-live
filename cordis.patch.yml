@@ -1,0 +1,10 @@
+- insert:
+    - id: transo-lab-live
+      name: '@transo/transo-lab-live'
+      config:
+        enabled: true
+        autoStart: true
+        autoCallAgent: true
+        wakeupCooldownMs: 5000
+        bananaModel: 'gemini-nano-banana-3'
+        bananaApiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta'
