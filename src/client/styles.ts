@@ -517,6 +517,18 @@ const CSS_TEXT = `
   white-space: nowrap;
 }
 
+.labLiveRoot.is-resizing-height,
+.labLiveRoot.is-resizing-height * {
+  cursor: ns-resize !important;
+  user-select: none !important;
+}
+
+.labLiveRoot.is-resizing-split,
+.labLiveRoot.is-resizing-split * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
 /* ---------------------------------------------------------------------------
    Visual Stage (3D Digital Twin + Nano Banana 3 PiP / Split)
    --------------------------------------------------------------------------- */
@@ -524,8 +536,9 @@ const CSS_TEXT = `
   position: relative;
   flex: none;
   width: 100%;
-  height: 40cqh;
-  min-height: 220px;
+  height: var(--ll-stage-h, 40cqh);
+  min-height: 180px;
+  max-height: 60cqh;
   border-radius: 10px;
   border: 1px solid var(--ll-border);
   background: var(--ll-canvas-bg);
@@ -533,14 +546,16 @@ const CSS_TEXT = `
 }
 
 .ll-stage-wrap.is-split {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 6px;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
   padding: 0;
   border: none;
   background: transparent;
-  height: 40cqh;
-  min-height: 220px;
+  height: var(--ll-stage-h, 40cqh);
+  min-height: 180px;
+  max-height: 60cqh;
 }
 
 .ll-stage-cell {
@@ -554,17 +569,114 @@ const CSS_TEXT = `
   overflow: hidden;
 }
 
+.ll-stage-cell-left {
+  flex: 0 0 calc(var(--ll-split-left, 57%) - 4px);
+}
+
+.ll-stage-cell-right {
+  flex: 1 1 0;
+}
+
+.ll-split-divider {
+  position: relative;
+  flex: none;
+  width: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.ll-split-grip {
+  width: 3px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--ll-border);
+  transition: background 140ms ease, height 140ms ease, width 140ms ease;
+}
+
+.ll-split-divider:hover .ll-split-grip,
+.ll-split-divider:focus-visible .ll-split-grip,
+.ll-split-divider.is-dragging .ll-split-grip {
+  width: 4px;
+  height: 44px;
+  background: var(--ll-brand);
+}
+
+.ll-stage-resizer {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 10px;
+  margin: -3px 0 -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.ll-stage-resizer-grip {
+  width: 40px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ll-border);
+  transition: background 140ms ease, width 140ms ease, height 140ms ease;
+}
+
+.ll-stage-resizer:hover .ll-stage-resizer-grip,
+.ll-stage-resizer:focus-visible .ll-stage-resizer-grip,
+.ll-stage-resizer.is-dragging .ll-stage-resizer-grip {
+  width: 64px;
+  height: 4px;
+  background: var(--ll-brand);
+}
+
+.ll-stage-resizer-badge {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ll-brand);
+  color: #ffffff;
+  font-family: var(--ll-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
 @container lab-live-panel (max-width: 540px) {
   .ll-stage-wrap {
-    height: 40cqh;
-    min-height: 220px;
+    height: var(--ll-stage-h, 40cqh);
+    min-height: 180px;
+    max-height: 60cqh;
   }
 
   .ll-stage-wrap.is-split {
+    display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 1fr;
-    height: 40cqh;
-    min-height: 280px;
+    gap: 6px;
+    height: var(--ll-stage-h, 40cqh);
+    min-height: 240px;
+    max-height: 60cqh;
+  }
+
+  .ll-split-divider {
+    display: none;
+  }
+
+  .ll-stage-cell-left,
+  .ll-stage-cell-right {
+    flex: unset;
   }
 }
 

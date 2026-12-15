@@ -3,7 +3,7 @@
  * Rendered in `sidebar.right.pane.tab` with `{ sessionId }`.
  * Automatically binds `sessionId` so Host Agent wakeups target the active left-side conversation.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { LabAlert, LabStageId, TelemetrySample } from '../shared/protocol.ts'
 import { BananaFeed, LabSettingsModal } from './BananaFeed.tsx'
 import { L, stageLabel } from './i18n.ts'
@@ -85,10 +85,183 @@ function TempSparkline({
   )
 }
 
+const STAGE_HEIGHT_STORAGE_KEY = 'transo-lab-live:stage-height-pct'
+const SPLIT_WIDTH_STORAGE_KEY = 'transo-lab-live:split-width-pct'
+const DEFAULT_STAGE_HEIGHT_PCT = 40
+const MIN_STAGE_HEIGHT_PCT = 20
+const MAX_STAGE_HEIGHT_PCT = 60
+const DEFAULT_SPLIT_WIDTH_PCT = 57
+const MIN_SPLIT_WIDTH_PCT = 30
+const MAX_SPLIT_WIDTH_PCT = 78
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+function readStoredPercent(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = globalThis.localStorage?.getItem(key)
+    if (raw === null || raw === undefined) return fallback
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) return fallback
+    return clampNumber(Math.round(parsed * 10) / 10, min, max)
+  } catch {
+    return fallback
+  }
+}
+
+function writeStoredPercent(key: string, value: number): void {
+  try {
+    globalThis.localStorage?.setItem(key, String(Math.round(value * 10) / 10))
+  } catch {
+    // Ignore storage quota / sandbox restrictions
+  }
+}
+
 export function LivePanel({ sessionId }: LivePanelProps): ReactNode {
   const store = useLabLiveStore()
   const [mode, setMode] = useState<VisualStageMode>('3d-pip')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [stageHeightPct, setStageHeightPct] = useState<number>(() =>
+    readStoredPercent(
+      STAGE_HEIGHT_STORAGE_KEY,
+      DEFAULT_STAGE_HEIGHT_PCT,
+      MIN_STAGE_HEIGHT_PCT,
+      MAX_STAGE_HEIGHT_PCT,
+    ),
+  )
+  const [splitWidthPct, setSplitWidthPct] = useState<number>(() =>
+    readStoredPercent(
+      SPLIT_WIDTH_STORAGE_KEY,
+      DEFAULT_SPLIT_WIDTH_PCT,
+      MIN_SPLIT_WIDTH_PCT,
+      MAX_SPLIT_WIDTH_PCT,
+    ),
+  )
+  const [resizingAxis, setResizingAxis] = useState<'height' | 'split' | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const splitWrapRef = useRef<HTMLDivElement | null>(null)
+  const dragStateRef = useRef<{
+    axis: 'height' | 'split'
+    startPos: number
+    startPct: number
+    lastPct: number
+    containerSpan: number
+  } | null>(null)
+
+  const handleHeightPointerDown = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const rootRect = rootRef.current?.getBoundingClientRect()
+    const containerHeight = rootRect !== undefined && rootRect.height > 120 ? rootRect.height : 800
+    dragStateRef.current = {
+      axis: 'height',
+      startPos: ev.clientY,
+      startPct: stageHeightPct,
+      lastPct: stageHeightPct,
+      containerSpan: containerHeight,
+    }
+    setResizingAxis('height')
+    ev.currentTarget.setPointerCapture(ev.pointerId)
+    ev.preventDefault()
+  }
+
+  const handleHeightPointerMove = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragStateRef.current
+    if (drag === null || drag.axis !== 'height') return
+    const deltaPct = ((ev.clientY - drag.startPos) / drag.containerSpan) * 100
+    const next = clampNumber(
+      Math.round((drag.startPct + deltaPct) * 10) / 10,
+      MIN_STAGE_HEIGHT_PCT,
+      MAX_STAGE_HEIGHT_PCT,
+    )
+    drag.lastPct = next
+    setStageHeightPct(next)
+  }
+
+  const handleHeightPointerUp = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragStateRef.current
+    if (drag === null || drag.axis !== 'height') return
+    dragStateRef.current = null
+    setResizingAxis(null)
+    if (ev.currentTarget.hasPointerCapture(ev.pointerId)) {
+      ev.currentTarget.releasePointerCapture(ev.pointerId)
+    }
+    writeStoredPercent(STAGE_HEIGHT_STORAGE_KEY, drag.lastPct)
+  }
+
+  const handleHeightKeyDown = (ev: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault()
+      const step = ev.shiftKey ? 5 : 2
+      const next = clampNumber(
+        stageHeightPct + (ev.key === 'ArrowDown' ? step : -step),
+        MIN_STAGE_HEIGHT_PCT,
+        MAX_STAGE_HEIGHT_PCT,
+      )
+      setStageHeightPct(next)
+      writeStoredPercent(STAGE_HEIGHT_STORAGE_KEY, next)
+    } else if (ev.key === 'Home') {
+      ev.preventDefault()
+      setStageHeightPct(DEFAULT_STAGE_HEIGHT_PCT)
+      writeStoredPercent(STAGE_HEIGHT_STORAGE_KEY, DEFAULT_STAGE_HEIGHT_PCT)
+    }
+  }
+
+  const handleSplitPointerDown = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const splitRect = splitWrapRef.current?.getBoundingClientRect()
+    const containerWidth = splitRect !== undefined && splitRect.width > 160 ? splitRect.width : 560
+    dragStateRef.current = {
+      axis: 'split',
+      startPos: ev.clientX,
+      startPct: splitWidthPct,
+      lastPct: splitWidthPct,
+      containerSpan: containerWidth,
+    }
+    setResizingAxis('split')
+    ev.currentTarget.setPointerCapture(ev.pointerId)
+    ev.preventDefault()
+  }
+
+  const handleSplitPointerMove = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragStateRef.current
+    if (drag === null || drag.axis !== 'split') return
+    const deltaPct = ((ev.clientX - drag.startPos) / drag.containerSpan) * 100
+    const next = clampNumber(
+      Math.round((drag.startPct + deltaPct) * 10) / 10,
+      MIN_SPLIT_WIDTH_PCT,
+      MAX_SPLIT_WIDTH_PCT,
+    )
+    drag.lastPct = next
+    setSplitWidthPct(next)
+  }
+
+  const handleSplitPointerUp = (ev: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragStateRef.current
+    if (drag === null || drag.axis !== 'split') return
+    dragStateRef.current = null
+    setResizingAxis(null)
+    if (ev.currentTarget.hasPointerCapture(ev.pointerId)) {
+      ev.currentTarget.releasePointerCapture(ev.pointerId)
+    }
+    writeStoredPercent(SPLIT_WIDTH_STORAGE_KEY, drag.lastPct)
+  }
+
+  const handleSplitKeyDown = (ev: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+      ev.preventDefault()
+      const step = ev.shiftKey ? 5 : 2
+      const next = clampNumber(
+        splitWidthPct + (ev.key === 'ArrowRight' ? step : -step),
+        MIN_SPLIT_WIDTH_PCT,
+        MAX_SPLIT_WIDTH_PCT,
+      )
+      setSplitWidthPct(next)
+      writeStoredPercent(SPLIT_WIDTH_STORAGE_KEY, next)
+    } else if (ev.key === 'Home') {
+      ev.preventDefault()
+      setSplitWidthPct(DEFAULT_SPLIT_WIDTH_PCT)
+      writeStoredPercent(SPLIT_WIDTH_STORAGE_KEY, DEFAULT_SPLIT_WIDTH_PCT)
+    }
+  }
 
   useEffect(() => {
     ensureLabLiveStyles()
@@ -180,8 +353,17 @@ export function LivePanel({ sessionId }: LivePanelProps): ReactNode {
         ? 'is-paused'
         : ''
 
+  const rootVars = {
+    '--ll-stage-h': `${String(stageHeightPct)}cqh`,
+    '--ll-split-left': `${String(splitWidthPct)}%`,
+  } as CSSProperties
+
   return (
-    <div className="labLiveRoot">
+    <div
+      ref={rootRef}
+      className={`labLiveRoot ${resizingAxis !== null ? `is-resizing-${resizingAxis}` : ''}`}
+      style={rootVars}
+    >
       {/* Top Control Bar (strict uniform 28px controls) */}
       <header className="ll-topbar">
         <div className="ll-topbar-group">
@@ -338,15 +520,37 @@ export function LivePanel({ sessionId }: LivePanelProps): ReactNode {
 
           {/* 3D Digital Twin + Nano Banana 3 Optical Stage */}
           {mode === 'split' ? (
-            <div className="ll-stage-wrap is-split">
-              <div className="ll-stage-cell">
+            <div ref={splitWrapRef} className="ll-stage-wrap is-split">
+              <div className="ll-stage-cell ll-stage-cell-left">
                 <LabScene3D
                   snapshot={snap}
                   lastPulse={store.lastPulse}
                   connected={store.connected}
                 />
               </div>
-              <div className="ll-stage-cell">
+              <div
+                className={`ll-split-divider ${resizingAxis === 'split' ? 'is-dragging' : ''}`}
+                role="separator"
+                tabIndex={0}
+                aria-orientation="vertical"
+                aria-label={L('左右拖拽调整 3D 与 Banana 3 宽度比例（双击复位）', 'Drag to resize 3D vs Banana 3 width (double-click to reset)')}
+                aria-valuemin={MIN_SPLIT_WIDTH_PCT}
+                aria-valuemax={MAX_SPLIT_WIDTH_PCT}
+                aria-valuenow={Math.round(splitWidthPct)}
+                title={L('拖拽调整 3D 宽度，双击复位', 'Drag to resize 3D width, double-click to reset')}
+                onPointerDown={handleSplitPointerDown}
+                onPointerMove={handleSplitPointerMove}
+                onPointerUp={handleSplitPointerUp}
+                onPointerCancel={handleSplitPointerUp}
+                onKeyDown={handleSplitKeyDown}
+                onDoubleClick={() => {
+                  setSplitWidthPct(DEFAULT_SPLIT_WIDTH_PCT)
+                  writeStoredPercent(SPLIT_WIDTH_STORAGE_KEY, DEFAULT_SPLIT_WIDTH_PCT)
+                }}
+              >
+                <span className="ll-split-grip" aria-hidden="true" />
+              </div>
+              <div className="ll-stage-cell ll-stage-cell-right">
                 <BananaFeed
                   latestCapture={snap?.latestCapture ?? null}
                   captures={snap?.captures ?? []}
@@ -405,6 +609,36 @@ export function LivePanel({ sessionId }: LivePanelProps): ReactNode {
               )}
             </div>
           )}
+
+          {/* Vertical Resize Handle for 3D Stage Panel (20% - 60% height, double-click resets to 40%) */}
+          <div
+            className={`ll-stage-resizer ${resizingAxis === 'height' ? 'is-dragging' : ''}`}
+            role="separator"
+            tabIndex={0}
+            aria-orientation="horizontal"
+            aria-label={L('上下拖拽调整 3D 视口高度（上限 60%，双击复位 40%）', 'Drag to resize 3D viewport height (max 60%, double-click to reset to 40%)')}
+            aria-valuemin={MIN_STAGE_HEIGHT_PCT}
+            aria-valuemax={MAX_STAGE_HEIGHT_PCT}
+            aria-valuenow={Math.round(stageHeightPct)}
+            title={L(
+              `上下拖拽拉伸 3D 视口高度（当前 ${String(Math.round(stageHeightPct))}%，最大 60%，双击复位 40%）`,
+              `Drag to resize 3D viewport height (${String(Math.round(stageHeightPct))}%, max 60%, double-click to reset)`,
+            )}
+            onPointerDown={handleHeightPointerDown}
+            onPointerMove={handleHeightPointerMove}
+            onPointerUp={handleHeightPointerUp}
+            onPointerCancel={handleHeightPointerUp}
+            onKeyDown={handleHeightKeyDown}
+            onDoubleClick={() => {
+              setStageHeightPct(DEFAULT_STAGE_HEIGHT_PCT)
+              writeStoredPercent(STAGE_HEIGHT_STORAGE_KEY, DEFAULT_STAGE_HEIGHT_PCT)
+            }}
+          >
+            <span className="ll-stage-resizer-grip" aria-hidden="true" />
+            {resizingAxis === 'height' && (
+              <span className="ll-stage-resizer-badge">{`${String(Math.round(stageHeightPct))}%`}</span>
+            )}
+          </div>
 
           {/* Compact Real-Time Telemetry Strip + Incubator Sparkline */}
           <div className="ll-telemetry-grid">
