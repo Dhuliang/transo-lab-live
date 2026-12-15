@@ -182,7 +182,7 @@ function createMockAgent(
 }
 
 test('AgentBridge dispatches followup, steer, inject with cooldown, manual gate, and multimodal image admission', async () => {
-  const banana = new Banana3ContentService({ getEnvApiKey: () => undefined })
+  const banana = new Banana3ContentService()
   const simulator = new LabLiveSimulator({ banana })
 
   const visionAgent = createMockAgent('session-vision', { provider: 'gemini', model: 'gemini-2.5-pro' })
@@ -352,7 +352,7 @@ test('AgentBridge dispatches followup, steer, inject with cooldown, manual gate,
 })
 
 test('All 5 lab_live_* tools pass DSH strict JSON Schema checks and execute end-to-end recovery', async () => {
-  const banana = new Banana3ContentService({ getEnvApiKey: () => undefined })
+  const banana = new Banana3ContentService()
   const simulator = new LabLiveSimulator({ banana })
   const registered = new Map<string, DshToolDefinition>()
 
@@ -385,7 +385,7 @@ test('All 5 lab_live_* tools pass DSH strict JSON Schema checks and execute end-
   try {
     assert.deepEqual([...registered.keys()], [...LAB_LIVE_TOOL_NAMES])
     assert.equal(registeredSectionName, 'transo-lab-live:wet-lab-agent')
-    assert.equal(buildLabLiveToolDefinitions(simulator).length, 5)
+    assert.equal(buildLabLiveToolDefinitions(simulator).length, 4)
 
     // 1. lab_live_control_run -> inject bubble anomaly
     const controlTool = registered.get('lab_live_control_run')!
@@ -437,19 +437,6 @@ test('All 5 lab_live_* tools pass DSH strict JSON Schema checks and execute end-
     assert.equal(telemetryOut.ok, true)
     assert.equal(telemetryOut.tempDriftActive, false)
     assert.equal(telemetryOut.resolvedAlertIds.length, 1)
-
-    // 5. lab_live_capture_banana -> capture well closeup
-    const captureTool = registered.get('lab_live_capture_banana')!
-    const captureOut = (await captureTool.execute({
-      camera: 'well_closeup',
-      focusWell: 'C4',
-      forcePresetFallback: true,
-    })) as { ok: boolean; assetId: string; source: string; focusWell: string | null }
-    assertValueMatchesDshSchema(captureTool.output.schema, captureOut, 'lab_live_capture_banana.output')
-    assert.equal(captureOut.ok, true)
-    assert.equal(captureOut.assetId, 'well-bubble-anomaly')
-    assert.equal(captureOut.source, 'banana-preset')
-    assert.equal(captureOut.focusWell, 'C4')
   } finally {
     disposeTools()
     disposeSection()
@@ -516,8 +503,8 @@ test('Host apply() mounts cleanly with optional services and disposes all resour
   }
 
   apply(mockCtx, { enabled: true, autoStart: false })
-  assert.equal(registeredTools.length, 5)
-  assert.equal(registeredRoutes.length, 7)
+  assert.equal(registeredTools.length, 4)
+  assert.equal(registeredRoutes.length, 6)
   assert.ok((listeners.get('agent/created')?.length ?? 0) === 1)
   assert.ok((listeners.get('agent/disposed')?.length ?? 0) === 1)
 

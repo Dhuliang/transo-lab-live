@@ -590,9 +590,7 @@ export function LivePanel({ sessionId }: LivePanelProps): ReactNode {
                     className="ll-pip-img"
                   />
                   <div className="ll-pip-meta">
-                    <span className="ll-pip-tag">
-                      {snap.latestCapture.source === 'banana-live' ? 'Banana 3 · Live' : 'Banana 3'}
-                    </span>
+                    <span className="ll-pip-tag">Banana 3</span>
                     <span>↗</span>
                   </div>
                 </div>

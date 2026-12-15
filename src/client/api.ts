@@ -6,8 +6,6 @@
 import { ROUTES } from '../shared/constants.ts'
 import type {
   AgentDispatchReceipt,
-  BananaCapture,
-  BananaGenerateRequest,
   LabConfigPatch,
   LabControlRequest,
   LabDispatchRequest,
@@ -22,10 +20,7 @@ export interface ApiResult<T> {
   readonly error?: string
 }
 
-export type LabConfigUpdatePayload = LabConfigPatch & {
-  /** Optional runtime Gemini API key sent over HTTPS/local IPC (never echoed back by host). */
-  readonly bananaApiKey?: string
-}
+export type LabConfigUpdatePayload = LabConfigPatch
 
 export function assetUrl(assetId: string): string {
   return `${ROUTES.asset}?id=${encodeURIComponent(assetId)}`
@@ -117,38 +112,6 @@ export async function postLabDispatch(
       ok: true,
       data: {
         receipt: body?.receipt as AgentDispatchReceipt | undefined,
-        snapshot: body?.snapshot as LabWorldSnapshot | undefined,
-      },
-    }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
-export async function postBananaGenerate(
-  req: Partial<BananaGenerateRequest>,
-): Promise<ApiResult<{ capture?: BananaCapture; snapshot?: LabWorldSnapshot }>> {
-  try {
-    const res = await fetch(ROUTES.bananaGenerate, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        camera: req.camera ?? 'overhead',
-        aspectRatio: req.aspectRatio ?? '16:9',
-        forcePresetFallback: req.forcePresetFallback ?? false,
-        notifyAgent: req.notifyAgent ?? false,
-        ...(req.focusWell !== undefined ? { focusWell: req.focusWell } : {}),
-        ...(req.prompt !== undefined ? { prompt: req.prompt } : {}),
-        ...(req.caption !== undefined ? { caption: req.caption } : {}),
-      }),
-    })
-    const body = await parseJsonSafe<Record<string, unknown>>(res)
-    if (!res.ok) return { ok: false, error: extractError(body, res.status) }
-    return {
-      ok: true,
-      data: {
-        capture: body?.capture as BananaCapture | undefined,
         snapshot: body?.snapshot as LabWorldSnapshot | undefined,
       },
     }

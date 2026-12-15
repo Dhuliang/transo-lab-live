@@ -6,7 +6,6 @@
 import { useSyncExternalStore } from 'react'
 import type {
   AgentDispatchReceipt,
-  BananaGenerateRequest,
   LabDispatchRequest,
   LabEventCategory,
   LabEventSeverity,
@@ -17,7 +16,6 @@ import type {
 import {
   consumeLabEvents,
   fetchLabState,
-  postBananaGenerate,
   postLabConfig,
   postLabControl,
   postLabDispatch,
@@ -439,34 +437,6 @@ class LabLiveStore {
     }
   }
 
-  async generateBananaCapture(req: Partial<BananaGenerateRequest>): Promise<boolean> {
-    this.patch({ busyAction: 'banana' })
-    try {
-      const res = await postBananaGenerate(req)
-      if (res.ok) {
-        if (res.data?.snapshot !== undefined) {
-          this.patch({ snapshot: res.data.snapshot, error: null })
-        } else if (res.data?.capture !== undefined && this.state.snapshot !== null) {
-          const cap = res.data.capture
-          const rest = this.state.snapshot.captures.filter(c => c.assetId !== cap.assetId)
-          this.patch({
-            snapshot: {
-              ...this.state.snapshot,
-              latestCapture: cap,
-              captures: [cap, ...rest],
-            },
-            error: null,
-          })
-        }
-        return true
-      }
-      this.patch({ error: res.error ?? 'Capture failed' })
-      return false
-    } finally {
-      this.patch({ busyAction: null })
-    }
-  }
-
   async updateConfig(patch: LabConfigUpdatePayload): Promise<boolean> {
     this.patch({ busyAction: 'config' })
     try {
@@ -504,9 +474,6 @@ export const sendControl = (req: LabClientControlRequest): Promise<boolean> =>
 
 export const dispatchToAgent = (req: Partial<LabDispatchRequest>): Promise<AgentDispatchReceipt | undefined> =>
   labLiveStore.dispatchToAgent(req)
-
-export const generateBananaCapture = (req: Partial<BananaGenerateRequest>): Promise<boolean> =>
-  labLiveStore.generateBananaCapture(req)
 
 export const updateConfig = (patch: LabConfigUpdatePayload): Promise<boolean> =>
   labLiveStore.updateConfig(patch)

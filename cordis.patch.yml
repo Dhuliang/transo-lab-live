@@ -6,5 +6,3 @@
         autoStart: true
         autoCallAgent: true
         wakeupCooldownMs: 5000
-        bananaModel: 'gemini-nano-banana-3'
-        bananaApiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta'

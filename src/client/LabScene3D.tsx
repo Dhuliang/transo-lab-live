@@ -1524,9 +1524,7 @@ export function LabScene3D({ snapshot, lastPulse, connected }: LabScene3DProps):
 
         // 6. Sync In-World Nano Banana 3 Monitor Texture
         syncMonitorTexture(snap.latestCapture?.url)
-        monitorLedMat.color.setHex(
-          snap.latestCapture?.source === 'banana-live' ? 0xc084fc : 0x22d3ee,
-        )
+        monitorLedMat.color.setHex(0x22d3ee)
       } else {
         // Idle gentle patrol before first snapshot arrives
         const idleX = PLATE_CENTER_X + Math.sin(tSec * 0.65) * 1.6

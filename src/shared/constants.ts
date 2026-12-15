@@ -14,7 +14,6 @@ export const ROUTES = {
   asset: '/api/lab-live/asset',
   control: '/api/lab-live/control',
   dispatch: '/api/lab-live/dispatch',
-  bananaGenerate: '/api/lab-live/banana/generate',
   config: '/api/lab-live/config',
 } as const
 
@@ -28,4 +27,3 @@ export type WellCol = (typeof WELL_COLS)[number]
 
 export const DEFAULT_WAKEUP_COOLDOWN_MS = 5000
 export const DEFAULT_BANANA_MODEL = 'gemini-nano-banana-3'
-export const DEFAULT_BANANA_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'

@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
 import { ROUTES } from '../src/shared/constants.ts'
 import {
@@ -15,141 +11,53 @@ import { Banana3ContentService, isValidAssetId } from '../src/host/banana.ts'
 import { registerRoutes, type FetchRegistration } from '../src/host/routes.ts'
 import { LabLiveSimulator } from '../src/host/simulator.ts'
 
-// Minimal valid 1x1 PNG binary for mocked live Gemini Nano Banana 3 responses.
-const SAMPLE_1X1_PNG_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0ioAAAAASUVORK5CYII='
+test('Banana3ContentService loads all 6 bundled Nano Banana 3 presets and rejects path traversal', async () => {
+  const banana = new Banana3ContentService()
 
-test('Banana3ContentService loads all 6 presets, rejects path traversal, supports live Gemini API + fallback', async () => {
-  const tempDataDir = await mkdtemp(join(tmpdir(), 'lab-live-banana-test-'))
-  try {
-    const fetchCalls: { url: string; headers: Record<string, string>; body: unknown }[] = []
-    let mockMode: 'ok' | 'http_error' | 'network_error' = 'ok'
-
-    const banana = new Banana3ContentService({
-      dataDir: tempDataDir,
-      getEnvApiKey: () => undefined,
-      fetchImpl: async (input, init) => {
-        const url = String(input)
-        const headers = (init?.headers ?? {}) as Record<string, string>
-        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-        fetchCalls.push({ url, headers, body })
-
-        if (mockMode === 'network_error') {
-          throw new Error('simulated network timeout')
-        }
-        if (mockMode === 'http_error') {
-          return new Response('quota exceeded', { status: 429 })
-        }
-        return Response.json({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  { text: 'Live Nano Banana 3 QC frame of well C4' },
-                  {
-                    inlineData: {
-                      mimeType: 'image/png',
-                      data: SAMPLE_1X1_PNG_BASE64,
-                    },
-                  },
-                ],
-              },
-            },
-          ],
-        })
-      },
-    })
-
-    // 1. All 6 preset JPEG assets exist and read cleanly.
-    const expectedIds = [
-      'workstation-overview',
-      'plate-dispensing',
-      'well-bubble-anomaly',
-      'incubator-telemetry-view',
-      'plate-fluorescence-scan',
-      'arm-torque-hold',
-    ]
-    assert.equal(banana.listPresets().length, 6)
-    for (const id of expectedIds) {
-      const asset = await banana.readAssetBytes(id)
-      assert.ok(asset, `Preset "${id}" must exist on disk`)
-      assert.equal(asset.mimeType, 'image/jpeg')
-      assert.ok(asset.bytes.byteLength > 100_000)
-      assert.equal(asset.bytes[0], 0xff)
-      assert.equal(asset.bytes[1], 0xd8)
-    }
-
-    // 2. Strict path traversal & invalid asset id rejection.
-    for (const badId of ['', '..', '../package.json', 'a/b', 'a\\b', '..\\secret', 'foo/../bar', '.hidden']) {
-      assert.equal(isValidAssetId(badId), false, `Expected "${badId}" to be rejected`)
-      assert.equal(await banana.readAssetBytes(badId), null)
-    }
-
-    // 3. Without API key, capture cleanly falls back to preset.
-    assert.equal(banana.isLiveConfigured(), false)
-    const presetCapture = await banana.capture({
-      camera: 'well_closeup',
-      focusWell: 'C4',
-    })
-    assert.equal(presetCapture.source, 'banana-preset')
-    assert.equal(presetCapture.assetId, 'well-bubble-anomaly')
-    assert.equal(fetchCalls.length, 0)
-
-    // 4. Configure runtime API key -> performs live gemini-nano-banana-3:generateContent call, saves file!
-    banana.setRuntimeApiKey('secret-test-gemini-key')
-    assert.equal(banana.isLiveConfigured(), true)
-
-    const liveCapture = await banana.capture({
-      camera: 'well_closeup',
-      focusWell: 'C4',
-      promptHint: 'Inspect meniscus in well C4',
-    })
-    assert.equal(liveCapture.source, 'banana-live')
-    assert.equal(liveCapture.mimeType, 'image/png')
-    assert.equal(liveCapture.width, 1)
-    assert.equal(liveCapture.height, 1)
-    assert.ok(liveCapture.url.startsWith(`${ROUTES.asset}?id=`))
-    assert.ok(existsSync(liveCapture.localPath))
-
-    assert.equal(fetchCalls.length, 1)
-    assert.equal(
-      fetchCalls[0]!.url,
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent',
-    )
-    assert.equal(fetchCalls[0]!.headers['x-goog-api-key'], 'secret-test-gemini-key')
-    const reqBody = fetchCalls[0]!.body as { generationConfig: { responseModalities: string[] } }
-    assert.deepEqual(reqBody.generationConfig.responseModalities, ['TEXT', 'IMAGE'])
-
-    // Live capture bytes can be served back by assetId.
-    const liveBytes = await banana.readAssetBytes(liveCapture.assetId)
-    assert.ok(liveBytes)
-    assert.equal(liveBytes.mimeType, 'image/png')
-    assert.deepEqual(liveBytes.bytes, Buffer.from(SAMPLE_1X1_PNG_BASE64, 'base64'))
-
-    // 5. Fallback cleanly on HTTP 429 and network failure.
-    mockMode = 'http_error'
-    const fallbackHttp = await banana.capture({ camera: 'incubator' })
-    assert.equal(fallbackHttp.source, 'banana-preset')
-    assert.equal(fallbackHttp.assetId, 'incubator-telemetry-view')
-
-    mockMode = 'network_error'
-    const fallbackNet = await banana.capture({ camera: 'arm_closeup' })
-    assert.equal(fallbackNet.source, 'banana-preset')
-    assert.equal(fallbackNet.assetId, 'arm-torque-hold')
-  } finally {
-    await rm(tempDataDir, { recursive: true, force: true })
+  // 1. All 6 preset JPEG assets exist and read cleanly.
+  const expectedIds = [
+    'workstation-overview',
+    'plate-dispensing',
+    'well-bubble-anomaly',
+    'incubator-telemetry-view',
+    'plate-fluorescence-scan',
+    'arm-torque-hold',
+  ]
+  assert.equal(banana.listPresets().length, 6)
+  for (const id of expectedIds) {
+    const asset = await banana.readAssetBytes(id)
+    assert.ok(asset, `Preset "${id}" must exist on disk`)
+    assert.equal(asset.mimeType, 'image/jpeg')
+    assert.ok(asset.bytes.byteLength > 100_000)
+    assert.equal(asset.bytes[0], 0xff)
+    assert.equal(asset.bytes[1], 0xd8)
   }
+
+  // 2. Strict path traversal & invalid asset id rejection.
+  for (const badId of ['', '..', '../package.json', 'a/b', 'a\\b', '..\\secret', 'foo/../bar', '.hidden']) {
+    assert.equal(isValidAssetId(badId), false, `Expected "${badId}" to be rejected`)
+    assert.equal(await banana.readAssetBytes(badId), null)
+  }
+
+  // 3. Camera/stage selection resolves the matching bundled preset capture.
+  const wellCap = banana.capture({ camera: 'well_closeup', focusWell: 'C4' })
+  assert.equal(wellCap.source, 'banana-preset')
+  assert.equal(wellCap.assetId, 'well-bubble-anomaly')
+
+  const incCap = banana.capture({ camera: 'incubator' })
+  assert.equal(incCap.source, 'banana-preset')
+  assert.equal(incCap.assetId, 'incubator-telemetry-view')
+
+  const armCap = banana.capture({ camera: 'arm_closeup' })
+  assert.equal(armCap.source, 'banana-preset')
+  assert.equal(armCap.assetId, 'arm-torque-hold')
 })
 
 test('HTTP and SSE routes serve state, assets, controls, config, manual dispatch, and live SSE frames', async () => {
-  const tempDataDir = await mkdtemp(join(tmpdir(), 'lab-live-routes-test-'))
   const pluginAbort = new AbortController()
   const routes = new Map<string, FetchRegistration>()
 
-  const banana = new Banana3ContentService({
-    dataDir: tempDataDir,
-    getEnvApiKey: () => undefined,
-  })
+  const banana = new Banana3ContentService()
   const receivedPrompts: ImmutableUserMessage[] = []
   let simRef: LabLiveSimulator | undefined
   const bridge = new AgentBridge({
@@ -210,15 +118,14 @@ test('HTTP and SSE routes serve state, assets, controls, config, manual dispatch
   }
 
   try {
-    // 1. All 7 routes are registered.
-    assert.equal(routes.size, 7)
+    // 1. All 6 routes are registered.
+    assert.equal(routes.size, 6)
 
     // 2. GET /api/lab-live/state returns valid LabWorldSnapshot.
     const stateRes = await callRoute(ROUTES.state)
     assert.equal(stateRes.status, 200)
     const stateJson = LabWorldSnapshotSchema.parse(await stateRes.json())
     assert.equal(stateJson.wells.length, 96)
-    assert.equal(stateJson.config.bananaLiveConfigured, false)
 
     // 3. GET /api/lab-live/asset serves preset JPEG and rejects traversal / missing.
     const okAssetRes = await callRoute(`${ROUTES.asset}?id=well-bubble-anomaly`)
@@ -285,41 +192,22 @@ test('HTTP and SSE routes serve state, assets, controls, config, manual dispatch
     })
     assert.equal(badCtrlRes.status, 400)
 
-    // 6. POST /api/lab-live/config updates runtime API key without EVER echoing raw key!
-    const secretKey = 'AIza-SUPER-SECRET-TEST-KEY-9999'
+    // 6. POST /api/lab-live/config updates agent wakeup cooldown cleanly.
     const cfgRes = await callRoute(ROUTES.config, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         autoCallAgent: true,
         wakeupCooldownMs: 2500,
-        bananaApiKey: secretKey,
       }),
     })
     assert.equal(cfgRes.status, 200)
-    const cfgText = await cfgRes.text()
-    assert.ok(!cfgText.includes(secretKey), 'Raw API key must NEVER be exposed in responses!')
-    const cfgJson = JSON.parse(cfgText) as { ok: boolean; config: { bananaLiveConfigured: boolean; wakeupCooldownMs: number } }
+    const cfgJson = (await cfgRes.json()) as { ok: boolean; config: { autoCallAgent: boolean; wakeupCooldownMs: number } }
     assert.equal(cfgJson.ok, true)
-    assert.equal(cfgJson.config.bananaLiveConfigured, true)
+    assert.equal(cfgJson.config.autoCallAgent, true)
     assert.equal(cfgJson.config.wakeupCooldownMs, 2500)
 
-    // 7. POST /api/lab-live/banana/generate (with preset fallback)
-    const genRes = await callRoute(ROUTES.bananaGenerate, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        camera: 'plate_scan',
-        forcePresetFallback: true,
-      }),
-    })
-    assert.equal(genRes.status, 200)
-    const genJson = (await genRes.json()) as { ok: boolean; capture: { assetId: string; source: string } }
-    assert.equal(genJson.ok, true)
-    assert.equal(genJson.capture.assetId, 'plate-fluorescence-scan')
-    assert.equal(genJson.capture.source, 'banana-preset')
-
-    // 8. POST /api/lab-live/dispatch manually wakes left Main Agent & broadcasts agent_notified SSE frame!
+    // 7. POST /api/lab-live/dispatch manually wakes left Main Agent & broadcasts agent_notified SSE frame!
     const dispatchRes = await callRoute(ROUTES.dispatch, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -354,6 +242,5 @@ test('HTTP and SSE routes serve state, assets, controls, config, manual dispatch
     pluginAbort.abort()
     disposeRoutes()
     simulator.dispose()
-    await rm(tempDataDir, { recursive: true, force: true })
   }
 })

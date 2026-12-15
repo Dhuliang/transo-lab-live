@@ -10,20 +10,13 @@
 
 - **Three.js 3D 湿实验数字孪生工作台**：实时渲染 8 通道移液机械臂关节与 TCP 位姿、吸头架、试剂槽与 96 孔 SBS 微孔板液面变化，支持暂停/恢复、倍速控制、阶段跳转与故障注入。
 - **96 孔板实时热图与多阶段实验流程**：完整覆盖 `STAGE_1_SELF_CHECK` → `STAGE_2_ASPIRATE_DISPENSE` → `STAGE_3_MIX_TRANSFER` → `STAGE_4_INCUBATION_TELEMETRY` → `STAGE_5_PLATE_SCAN` → `COMPLETED` 五阶段生命周期，实时追踪孔位液量、浓度梯度、OD450 与荧光 RFU。
-- **Nano Banana 光学视觉巡检**：内置 6 张高保真洁净室实验室预设光学影像（`assets/banana/`），并支持通过 Google Nano Banana 3 API 实时生成指定机位与孔位（`overhead`、`well_closeup`、`plate_scan`、`incubator`、`arm_closeup`）的光学巡检画面。
+- **Nano Banana 光学视觉巡检**：内置 6 张高保真洁净室实验室预设光学影像（`assets/banana/`），覆盖 `overhead`、`well_closeup`、`plate_scan`、`incubator`、`arm_closeup` 机位，开箱即用、零外部 API 依赖。
 - **Real-World JSON 事件流与 SSE 实时推送**：基于版本化 Zod 协议（`lab-live/1.0`）持续输出设备遥测、视觉帧、告警与恢复事件。
 - **DSH 主 Agent 异常自动唤醒闭环**：检测到气泡/液量不足（`LIQUID_SHORTFALL_BUBBLE`）、培养箱温漂（`INCUBATOR_TEMP_DRIFT`）或机械臂扭矩碰撞保护（`ARM_TORQUE_COLLISION`）时，按 `wakeupCooldownMs` 冷却策略自动将结构化 JSON 与最新光学图片派发给绑定的 DSH 主会话（支持 `followup` / `steer` / `inject` 及手动一键唤醒）。
 
-## Nano Banana 3 配置
+## 插件配置
 
-插件默认优先使用内置的高清湿实验光学资产（`banana-preset`），离线即可完整运行；如需启用 **Nano Banana 3 实时光学抓拍**（`banana-live`），可在启动 DSH 前配置环境变量：
-
-```sh
-export GEMINI_API_KEY="your-google-ai-studio-api-key"
-# 或 export GOOGLE_API_KEY="your-google-ai-studio-api-key"
-```
-
-也可在 `cordis.patch.yml` 或主面板右上角配置中调整模型与端点参数：
+可在 `cordis.patch.yml` 或主面板右上角配置中调整自动唤醒策略：
 
 ```yaml
 - insert:
@@ -34,8 +27,6 @@ export GEMINI_API_KEY="your-google-ai-studio-api-key"
         autoStart: true
         autoCallAgent: true
         wakeupCooldownMs: 5000
-        bananaModel: 'gemini-nano-banana-3'
-        bananaApiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta'
 ```
 
 ## API 路由（挂载在 DSH 原生 `/api` 通道）
@@ -44,11 +35,10 @@ export GEMINI_API_KEY="your-google-ai-studio-api-key"
 | --- | --- | --- |
 | `GET` | `/api/lab-live/state` | 获取当前完整实验世界快照（`LabWorldSnapshot`） |
 | `GET` | `/api/lab-live/events` | 订阅实时 SSE 事件流（`hello` / `event` / `state` / `agent_notified` / `config_updated`） |
-| `GET` | `/api/lab-live/asset` | 按 `id` 读取内置或实时生成的 Nano Banana 光学影像 |
+| `GET` | `/api/lab-live/asset` | 按 `id` 读取内置 Nano Banana 光学影像 |
 | `POST` | `/api/lab-live/control` | 下发仿真与硬件恢复指令（启停、调速、跳转阶段、注入异常、重吸排、稳定温控、复位急停等） |
 | `POST` | `/api/lab-live/dispatch` | 手动派发结构化事件与光学图像唤醒/注入 DSH 主 Agent |
-| `POST` | `/api/lab-live/banana/generate` | 触发指定机位/孔位的 Nano Banana 光学图像抓拍 |
-| `PATCH` / `POST` | `/api/lab-live/config` | 动态更新自动唤醒开关、冷却时间、绑定会话与 Banana 模型参数 |
+| `POST` | `/api/lab-live/config` | 动态更新自动唤醒开关、冷却时间与绑定会话 |
 
 ## 本地挂载到 DSH Profile（Desktop 与 Web）
 

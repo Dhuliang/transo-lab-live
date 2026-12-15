@@ -1,15 +1,14 @@
 /**
- * Google Nano Banana 3 Optical Camera Viewer + Runtime Settings Modal.
- * Renders real wet-lab captures from /api/lab-live/asset?id=..., gallery scrubber,
- * on-demand Banana 3 generation, direct multimodal dispatch to Main Agent,
- * and Escape-dismissible Settings Modal.
+ * Google Nano Banana 3 Optical Camera Viewer + Agent Loop Settings Modal.
+ * Renders bundled wet-lab captures from /api/lab-live/asset?id=..., gallery scrubber,
+ * direct multimodal dispatch to Main Agent, and Escape-dismissible Settings Modal.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEFAULT_BANANA_API_BASE_URL, DEFAULT_BANANA_MODEL, DEFAULT_WAKEUP_COOLDOWN_MS } from '../shared/constants.ts'
-import type { BananaCamera, BananaCapture, LabRuntimeConfigView } from '../shared/protocol.ts'
+import { DEFAULT_BANANA_MODEL, DEFAULT_WAKEUP_COOLDOWN_MS } from '../shared/constants.ts'
+import type { BananaCapture, LabRuntimeConfigView } from '../shared/protocol.ts'
 import { assetUrl } from './api.ts'
 import { cameraLabel, formatClock, L } from './i18n.ts'
-import { dispatchToAgent, generateBananaCapture, updateConfig } from './store.ts'
+import { dispatchToAgent, updateConfig } from './store.ts'
 
 /** Built-in preset gallery ids so users can scrub all 6 authentic Banana 3 lab captures anytime. */
 const PRESET_GALLERY_FALLBACK: readonly BananaCapture[] = [
@@ -117,15 +116,13 @@ export interface BananaFeedProps {
 export function BananaFeed({
   latestCapture,
   captures,
-  focusWell,
   busyAction,
   compact = false,
   onOpenSettings,
 }: BananaFeedProps): ReactNode {
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null)
-  const [captureCamera, setCaptureCamera] = useState<BananaCamera>('well_closeup')
 
-  // Merge live captures from host with all 6 authentic preset captures (deduped by assetId)
+  // Merge captures from host with all 6 bundled Banana 3 lab captures (deduped by assetId)
   const gallery = useMemo<readonly BananaCapture[]>(() => {
     const map = new Map<string, BananaCapture>()
     if (latestCapture !== null) map.set(latestCapture.assetId, latestCapture)
@@ -138,11 +135,10 @@ export function BananaFeed({
     return Array.from(map.values())
   }, [latestCapture, captures])
 
-  // Auto-follow newest live capture when latestCapture updates
+  // Auto-follow newest capture when latestCapture updates
   useEffect(() => {
     if (latestCapture !== null) {
       setSelectedAssetId(latestCapture.assetId)
-      setCaptureCamera(latestCapture.camera)
     }
   }, [latestCapture?.assetId])
 
@@ -154,19 +150,10 @@ export function BananaFeed({
     return latestCapture ?? gallery[0]!
   }, [selectedAssetId, gallery, latestCapture])
 
-  const isLiveSource = activeCapture.source === 'banana-live'
   const cameraBadge =
     activeCapture.camera === 'well_closeup' && activeCapture.focusWell !== null
       ? `WELL ${activeCapture.focusWell} QC`
       : cameraLabel(activeCapture.camera)
-
-  const handleCapture = async (): Promise<void> => {
-    await generateBananaCapture({
-      camera: captureCamera,
-      focusWell: captureCamera === 'well_closeup' ? focusWell ?? 'C4' : null,
-      aspectRatio: '16:9',
-    })
-  }
 
   const handleSendToAgent = async (): Promise<void> => {
     await dispatchToAgent({
@@ -193,9 +180,7 @@ export function BananaFeed({
 
         <div className="ll-banana-top-bar">
           <span className="ll-banana-pill">{cameraBadge}</span>
-          <span className={`ll-banana-pill ${isLiveSource ? 'is-live' : ''}`}>
-            {isLiveSource ? 'Nano Banana 3 · Live' : 'Nano Banana 3 · Preset'}
-          </span>
+          <span className="ll-banana-pill">Nano Banana 3</span>
         </div>
 
         <div className="ll-banana-caption-bar">
@@ -213,31 +198,6 @@ export function BananaFeed({
       <div className="ll-banana-footer">
         <div className="ll-banana-actions">
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-            <select
-              aria-label={L('抓拍机位', 'Capture camera angle')}
-              value={captureCamera}
-              onChange={ev => { setCaptureCamera(ev.target.value as BananaCamera) }}
-              className="ll-btn ll-btn-xs"
-              style={{ paddingRight: 4 }}
-            >
-              <option value="overhead">OVERHEAD</option>
-              <option value="well_closeup">WELL C4 QC</option>
-              <option value="incubator">INCUBATOR</option>
-              <option value="plate_scan">PLATE SCAN</option>
-              <option value="arm_closeup">ARM HEAD</option>
-            </select>
-
-            <button
-              type="button"
-              className="ll-btn ll-btn-xs ll-btn-cyan"
-              disabled={busyAction === 'banana'}
-              onClick={() => { void handleCapture() }}
-            >
-              {busyAction === 'banana'
-                ? L('抓拍中…', 'Capturing…')
-                : L('Banana 3 抓拍', 'Banana 3 Snap')}
-            </button>
-
             <button
               type="button"
               className="ll-btn ll-btn-xs ll-btn-primary"
@@ -253,7 +213,7 @@ export function BananaFeed({
               type="button"
               className="ll-btn ll-btn-xs"
               onClick={onOpenSettings}
-              title={L('配置 Nano Banana 3 API 与唤醒节流', 'Configure Nano Banana 3 API & Cooldown')}
+              title={L('配置主 Agent 唤醒节流', 'Configure Agent Wakeup Cooldown')}
             >
               {L('配置', 'Config')}
             </button>
@@ -273,7 +233,6 @@ export function BananaFeed({
                 title={`${cameraLabel(item.camera)} — ${item.caption}`}
                 onClick={() => {
                   setSelectedAssetId(item.assetId)
-                  setCaptureCamera(item.camera)
                 }}
               >
                 <img src={item.url} alt={item.caption} loading="lazy" />
@@ -294,11 +253,6 @@ export interface LabSettingsModalProps {
 }
 
 export function LabSettingsModal({ open, config, busy, onClose }: LabSettingsModalProps): ReactNode {
-  const [apiKey, setApiKey] = useState('')
-  const [bananaModel, setBananaModel] = useState(config?.bananaModel ?? DEFAULT_BANANA_MODEL)
-  const [bananaApiBaseUrl, setBananaApiBaseUrl] = useState(
-    config?.bananaApiBaseUrl ?? DEFAULT_BANANA_API_BASE_URL,
-  )
   const [wakeupCooldownMs, setWakeupCooldownMs] = useState(
     String(config?.wakeupCooldownMs ?? DEFAULT_WAKEUP_COOLDOWN_MS),
   )
@@ -306,11 +260,8 @@ export function LabSettingsModal({ open, config, busy, onClose }: LabSettingsMod
 
   useEffect(() => {
     if (!open) return
-    setApiKey('')
     setSavedMsg(null)
     if (config !== undefined) {
-      setBananaModel(config.bananaModel)
-      setBananaApiBaseUrl(config.bananaApiBaseUrl)
       setWakeupCooldownMs(String(config.wakeupCooldownMs))
     }
   }, [open, config])
@@ -337,13 +288,9 @@ export function LabSettingsModal({ open, config, busy, onClose }: LabSettingsMod
       : Math.max(0, Math.min(300_000, parsedCooldown))
 
     const ok = await updateConfig({
-      bananaModel: bananaModel.trim() || DEFAULT_BANANA_MODEL,
-      bananaApiBaseUrl: bananaApiBaseUrl.trim() || DEFAULT_BANANA_API_BASE_URL,
       wakeupCooldownMs: cooldown,
-      ...(apiKey.trim() !== '' ? { bananaApiKey: apiKey.trim() } : {}),
     })
     if (ok) {
-      setApiKey('')
       setSavedMsg(L('已保存运行时配置', 'Runtime config saved'))
       setTimeout(() => { onClose() }, 450)
     }
@@ -361,7 +308,7 @@ export function LabSettingsModal({ open, config, busy, onClose }: LabSettingsMod
     >
       <div className="ll-modal">
         <div className="ll-modal-head">
-          <span>{L('Nano Banana 3 与主 Agent 闭环配置', 'Nano Banana 3 & Agent Loop Settings')}</span>
+          <span>{L('主 Agent 闭环配置', 'Agent Loop Settings')}</span>
           <button
             type="button"
             className="ll-btn ll-btn-xs"
@@ -373,51 +320,6 @@ export function LabSettingsModal({ open, config, busy, onClose }: LabSettingsMod
         </div>
 
         <div className="ll-modal-body">
-          <label className="ll-field">
-            <span className="ll-field-label">
-              <span>GEMINI_API_KEY</span>
-              <span style={{ color: config?.bananaLiveConfigured ? 'var(--ll-success)' : 'var(--ll-text-tertiary)' }}>
-                {config?.bananaLiveConfigured
-                  ? L('已配置（仅写入不回显）', 'Configured (write-only)')
-                  : L('未配置 · 使用内置高保真预设', 'Unset · Using Preset Assets')}
-              </span>
-            </span>
-            <input
-              type="password"
-              autoComplete="off"
-              className="ll-input"
-              value={apiKey}
-              onChange={ev => { setApiKey(ev.target.value) }}
-              placeholder={L('输入新 Key 以启用 Banana 3 实时抓拍（留空不变）', 'Enter key for live Banana 3 snaps (leave blank to keep)')}
-            />
-          </label>
-
-          <label className="ll-field">
-            <span className="ll-field-label">
-              <span>{L('Nano Banana 模型', 'Banana Model')}</span>
-            </span>
-            <input
-              type="text"
-              className="ll-input"
-              value={bananaModel}
-              onChange={ev => { setBananaModel(ev.target.value) }}
-              placeholder={DEFAULT_BANANA_MODEL}
-            />
-          </label>
-
-          <label className="ll-field">
-            <span className="ll-field-label">
-              <span>{L('API Base URL', 'API Base URL')}</span>
-            </span>
-            <input
-              type="url"
-              className="ll-input"
-              value={bananaApiBaseUrl}
-              onChange={ev => { setBananaApiBaseUrl(ev.target.value) }}
-              placeholder={DEFAULT_BANANA_API_BASE_URL}
-            />
-          </label>
-
           <label className="ll-field">
             <span className="ll-field-label">
               <span>{L('自动唤醒冷却时间 (ms)', 'Auto-Wakeup Cooldown (ms)')}</span>

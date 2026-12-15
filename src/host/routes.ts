@@ -1,6 +1,5 @@
 import { ROUTES, SCHEMA_VERSION } from '../shared/constants.ts'
 import {
-  BananaGenerateRequestSchema,
   LabConfigPatchSchema,
   LabControlRequestSchema,
   LabDispatchRequestSchema,
@@ -362,48 +361,7 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
     })
   })
 
-  // 6. POST /api/lab-live/banana/generate
-  mount(ROUTES.bananaGenerate, ['POST'], async (request) => {
-    const body = await parseJsonBody(request)
-    if (!body.ok) return body.response
-
-    const parsed = BananaGenerateRequestSchema.safeParse(body.value)
-    if (!parsed.success) {
-      return jsonResponse(
-        {
-          ok: false,
-          error: 'Invalid Banana 3 capture request',
-          issues: parsed.error.issues,
-        },
-        400,
-      )
-    }
-
-    const raw = asPlainObject(body.value)
-    const promptHint = typeof raw?.promptHint === 'string' && raw.promptHint.trim().length > 0
-      ? raw.promptHint.trim()
-      : undefined
-
-    const { capture, event } = await deps.simulator.triggerCapture({
-      camera: parsed.data.camera,
-      focusWell: parsed.data.focusWell,
-      prompt: parsed.data.prompt ?? promptHint,
-      caption: parsed.data.caption,
-      aspectRatio: parsed.data.aspectRatio,
-      forcePresetFallback: parsed.data.forcePresetFallback,
-      notifyAgent: parsed.data.notifyAgent,
-      actor: 'operator',
-    })
-
-    return jsonResponse({
-      ok: true,
-      capture,
-      event,
-      snapshot: deps.simulator.getSnapshot(),
-    })
-  })
-
-  // 7. POST /api/lab-live/config
+  // 6. POST /api/lab-live/config
   mount(ROUTES.config, ['POST'], async (request) => {
     const body = await parseJsonBody(request)
     if (!body.ok) return body.response
@@ -420,19 +378,7 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
       )
     }
 
-    const raw = asPlainObject(body.value)
-    let apiKeyPatch: { bananaApiKey?: string | null } = {}
-    if (raw) {
-      const candidateKey = 'bananaApiKey' in raw ? raw.bananaApiKey : 'apiKey' in raw ? raw.apiKey : undefined
-      if (candidateKey === null || typeof candidateKey === 'string') {
-        apiKeyPatch = { bananaApiKey: candidateKey }
-      }
-    }
-
-    const config = deps.agentBridge.updateConfig({
-      ...parsed.data,
-      ...apiKeyPatch,
-    })
+    const config = deps.agentBridge.updateConfig(parsed.data)
 
     return jsonResponse({
       ok: true,

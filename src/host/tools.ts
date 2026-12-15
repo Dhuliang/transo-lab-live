@@ -59,7 +59,6 @@ export const LAB_LIVE_TOOL_NAMES = [
   'lab_live_control_run',
   'lab_live_command_arm',
   'lab_live_adjust_telemetry',
-  'lab_live_capture_banana',
 ] as const
 
 const NULLABLE_STRING_SCHEMA: DshJsonSchemaNode = {
@@ -91,7 +90,7 @@ const CAPTURE_SUMMARY_SCHEMA: DshJsonSchemaNode = {
     assetId: { type: 'string' },
     url: { type: 'string' },
     localPath: { type: 'string' },
-    source: { type: 'string', enum: ['banana-preset', 'banana-live'] },
+    source: { type: 'string', enum: ['banana-preset'] },
     model: { type: 'string' },
     camera: { type: 'string', enum: [...BANANA_CAMERAS] },
     focusWell: NULLABLE_STRING_SCHEMA,
@@ -690,112 +689,15 @@ export function buildLabLiveToolDefinitions(simulator: LabLiveSimulator): readon
     },
   }
 
-  const captureBananaTool: DshToolDefinition = {
-    name: 'lab_live_capture_banana',
-    description:
-      'Capture a high-resolution optical inspection photograph from one of the workstation Nano Banana 3 cameras (overhead, well_closeup, plate_scan, incubator, arm_closeup).',
-    parameters: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        camera: {
-          type: 'string',
-          enum: [...BANANA_CAMERAS],
-          description: 'Optical camera angle to capture (default overhead).',
-        },
-        focusWell: {
-          type: 'string',
-          description: 'Optional 96-well target id to focus inspection on (e.g. C4).',
-        },
-        promptHint: {
-          type: 'string',
-          description: 'Optional visual focus description for live Nano Banana 3 generation.',
-        },
-        forcePresetFallback: {
-          type: 'boolean',
-          description: 'Force verified pre-generated cleanroom asset instead of live Gemini image call.',
-        },
-      },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        required: [
-          'ok',
-          'assetId',
-          'url',
-          'localPath',
-          'source',
-          'model',
-          'camera',
-          'focusWell',
-          'caption',
-          'mimeType',
-          'width',
-          'height',
-          'capturedAt',
-        ],
-        properties: {
-          ok: { type: 'boolean' },
-          assetId: { type: 'string' },
-          url: { type: 'string' },
-          localPath: { type: 'string' },
-          source: { type: 'string', enum: ['banana-preset', 'banana-live'] },
-          model: { type: 'string' },
-          camera: { type: 'string', enum: [...BANANA_CAMERAS] },
-          focusWell: NULLABLE_STRING_SCHEMA,
-          caption: { type: 'string' },
-          mimeType: { type: 'string', enum: ['image/png', 'image/jpeg'] },
-          width: { type: 'integer' },
-          height: { type: 'integer' },
-          capturedAt: { type: 'string' },
-        },
-      },
-      render: renderJsonOutput,
-    },
-    execute: async (rawArgs) => {
-      const args = asRecord(rawArgs)
-      const rawCamera = readOptionalString(args, 'camera') as BananaCamera | undefined
-      const camera: BananaCamera = rawCamera && (BANANA_CAMERAS as readonly string[]).includes(rawCamera)
-        ? rawCamera
-        : 'overhead'
-      const { capture } = await simulator.triggerCapture({
-        camera,
-        focusWell: readOptionalString(args, 'focusWell') ?? null,
-        promptHint: readOptionalString(args, 'promptHint'),
-        forcePresetFallback: readOptionalBoolean(args, 'forcePresetFallback'),
-        notifyAgent: false,
-        actor: 'agent',
-      })
-      return {
-        ok: true,
-        assetId: capture.assetId,
-        url: capture.url,
-        localPath: capture.localPath,
-        source: capture.source,
-        model: capture.model,
-        camera: capture.camera,
-        focusWell: capture.focusWell,
-        caption: capture.caption,
-        mimeType: capture.mimeType,
-        width: capture.width,
-        height: capture.height,
-        capturedAt: capture.capturedAt,
-      }
-    },
-  }
-
   return [
     getStatusTool,
     controlRunTool,
     commandArmTool,
     adjustTelemetryTool,
-    captureBananaTool,
   ]
 }
 
-/** Register all 5 `lab_live_*` tools on DSH `ctx.tools` and return a combined disposer. */
+/** Register all 4 `lab_live_*` tools on DSH `ctx.tools` and return a combined disposer. */
 export function registerLabLiveTools(
   tools: ToolsServiceLike,
   simulator: LabLiveSimulator,
@@ -821,13 +723,13 @@ export function registerLabLivePromptSection(systemPrompt: SystemPromptServiceLi
     interpolate: false,
     text: [
       '## Transo Lab Live Wet-Lab Instrumentation',
-      'Incoming notices tagged `transo-lab-live` carry live Real-World JSON telemetry and optical Nano Banana 3 camera captures from an automated 96-well liquid-handling workstation.',
+      'Incoming notices tagged `transo-lab-live` carry live Real-World JSON telemetry and bundled Nano Banana 3 optical camera views from an automated 96-well liquid-handling workstation.',
       'When alerted to a physical anomaly or stage completion:',
       '- Diagnose the exact failure from the structured JSON payload (and attached optical image if available) or call `lab_live_get_status`.',
       '- For `LIQUID_SHORTFALL_BUBBLE`, recover the well via `lab_live_command_arm` (`reaspirate_well` or `retry_dispense`, or `skip_well` if unrecoverable).',
       '- For `INCUBATOR_TEMP_DRIFT`, stabilize setpoints and clear drift via `lab_live_adjust_telemetry` (`targetTempC: 37.0, resetDrift: true`).',
       '- For `ARM_TORQUE_COLLISION`, verify clearance and recover via `lab_live_command_arm` (`clear_estop`).',
-      '- Use `lab_live_capture_banana` when additional optical QC confirmation is helpful, then report concise root-cause and recovery verification.',
+      '- After executing recovery tools, verify the cleared state and report concise root-cause and verification summary.',
     ].join('\n'),
   })
 }

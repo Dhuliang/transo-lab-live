@@ -1,7 +1,5 @@
 import { z } from 'zod'
 import {
-  DEFAULT_BANANA_API_BASE_URL,
-  DEFAULT_BANANA_MODEL,
   DEFAULT_WAKEUP_COOLDOWN_MS,
   SCHEMA_VERSION,
   WELL_ROWS,
@@ -124,7 +122,7 @@ export const BANANA_CAMERAS = [
 export const BananaCameraSchema = z.enum(BANANA_CAMERAS)
 export type BananaCamera = z.infer<typeof BananaCameraSchema>
 
-export const BananaCaptureSourceSchema = z.enum(['banana-preset', 'banana-live'])
+export const BananaCaptureSourceSchema = z.enum(['banana-preset'])
 export type BananaCaptureSource = z.infer<typeof BananaCaptureSourceSchema>
 
 export const BananaCaptureMimeTypeSchema = z.enum(['image/png', 'image/jpeg'])
@@ -260,17 +258,12 @@ export const LabPluginConfigSchema = z.object({
   autoStart: z.boolean().default(true),
   autoCallAgent: z.boolean().default(true),
   wakeupCooldownMs: z.number().int().min(0).max(300_000).default(DEFAULT_WAKEUP_COOLDOWN_MS),
-  bananaModel: z.string().min(1).default(DEFAULT_BANANA_MODEL),
-  bananaApiBaseUrl: z.string().url().default(DEFAULT_BANANA_API_BASE_URL),
 })
 export type LabPluginConfig = z.infer<typeof LabPluginConfigSchema>
 
 export const LabRuntimeConfigViewSchema = z.object({
   autoCallAgent: z.boolean(),
   wakeupCooldownMs: z.number().int().nonnegative(),
-  bananaModel: z.string(),
-  bananaApiBaseUrl: z.string(),
-  bananaLiveConfigured: z.boolean(),
   boundSessionId: z.string().nullable(),
   liveAgentCount: z.number().int().nonnegative(),
   availableSessionIds: z.array(z.string()),
@@ -401,22 +394,9 @@ export const LabDispatchRequestSchema = z.object({
 })
 export type LabDispatchRequest = z.infer<typeof LabDispatchRequestSchema>
 
-export const BananaGenerateRequestSchema = z.object({
-  camera: BananaCameraSchema.default('overhead'),
-  focusWell: z.string().min(2).max(4).nullable().optional(),
-  prompt: z.string().min(1).max(2000).optional(),
-  caption: z.string().max(400).optional(),
-  aspectRatio: z.enum(['16:9', '4:3', '1:1']).default('16:9'),
-  forcePresetFallback: z.boolean().default(false),
-  notifyAgent: z.boolean().default(false),
-})
-export type BananaGenerateRequest = z.infer<typeof BananaGenerateRequestSchema>
-
 export const LabConfigPatchSchema = z.object({
   autoCallAgent: z.boolean().optional(),
   wakeupCooldownMs: z.number().int().min(0).max(300_000).optional(),
   boundSessionId: z.string().min(1).nullable().optional(),
-  bananaModel: z.string().min(1).max(120).optional(),
-  bananaApiBaseUrl: z.string().url().optional(),
 })
 export type LabConfigPatch = z.infer<typeof LabConfigPatchSchema>

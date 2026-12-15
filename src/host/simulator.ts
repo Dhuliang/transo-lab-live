@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import {
-  DEFAULT_BANANA_API_BASE_URL,
-  DEFAULT_BANANA_MODEL,
   DEFAULT_WAKEUP_COOLDOWN_MS,
   SCHEMA_VERSION,
   WELL_COLS,
@@ -280,13 +278,10 @@ function createInitialTelemetry(ts: string): TelemetrySample {
   }
 }
 
-function defaultConfigView(banana: Banana3ContentService): LabRuntimeConfigView {
+function defaultConfigView(): LabRuntimeConfigView {
   return {
     autoCallAgent: true,
     wakeupCooldownMs: DEFAULT_WAKEUP_COOLDOWN_MS,
-    bananaModel: banana.getModel() || DEFAULT_BANANA_MODEL,
-    bananaApiBaseUrl: banana.getApiBaseUrl() || DEFAULT_BANANA_API_BASE_URL,
-    bananaLiveConfigured: banana.isLiveConfigured(),
     boundSessionId: null,
     liveAgentCount: 0,
     availableSessionIds: [],
@@ -333,7 +328,7 @@ export class LabLiveSimulator {
   constructor(options: LabLiveSimulatorOptions) {
     this.banana = options.banana
     this.baseTickMs = options.baseTickMs ?? DEFAULT_BASE_TICK_MS
-    this.getConfigView = options.getConfigView ?? (() => defaultConfigView(this.banana))
+    this.getConfigView = options.getConfigView ?? (() => defaultConfigView())
 
     const now = new Date().toISOString()
     this.runId = `run-${randomUUID().slice(0, 8)}`
@@ -1691,17 +1686,14 @@ export class LabLiveSimulator {
     }
   }
 
-  /** Trigger a Nano Banana 3 camera capture (live API if configured, preset fallback otherwise). */
+  /** Select a bundled Nano Banana 3 camera capture and emit a vision event. */
   async triggerCapture(params: TriggerCaptureParams): Promise<{ capture: BananaCapture; event: LabRealWorldEvent }> {
     const focusWell = params.focusWell !== undefined ? normalizeWellId(params.focusWell) : this.arm.targetWell
-    const capture = await this.banana.capture({
+    const capture = this.banana.capture({
       camera: params.camera,
       focusWell,
-      prompt: params.prompt,
-      promptHint: params.promptHint,
+      prompt: params.prompt ?? params.promptHint,
       caption: params.caption,
-      aspectRatio: params.aspectRatio,
-      forcePresetFallback: params.forcePresetFallback,
       stage: this.stage,
     })
     this.recordCapture(capture)

@@ -208,7 +208,7 @@ function formatWakeupText(
   }
 
   lines.push(
-    'Guidance: Inspect the live Real-World JSON telemetry below (and attached optical capture if present), verify state via `lab_live_get_status` if needed, and execute autonomous recovery using `lab_live_command_arm`, `lab_live_adjust_telemetry`, `lab_live_control_run`, or `lab_live_capture_banana`.',
+    'Guidance: Inspect the live Real-World JSON telemetry below (and attached optical capture if present), verify state via `lab_live_get_status` if needed, and execute autonomous recovery using `lab_live_command_arm`, `lab_live_adjust_telemetry`, or `lab_live_control_run`.',
   )
   lines.push('```json')
   lines.push(JSON.stringify(event, null, 2))
@@ -304,7 +304,7 @@ export class AgentBridge {
     this.notifyConfigUpdated()
   }
 
-  updateConfig(patch: LabConfigPatch & { bananaApiKey?: string | null }): LabRuntimeConfigView {
+  updateConfig(patch: LabConfigPatch): LabRuntimeConfigView {
     if (patch.autoCallAgent !== undefined) {
       this.autoCallAgent = patch.autoCallAgent
     }
@@ -313,17 +313,6 @@ export class AgentBridge {
     }
     if (patch.boundSessionId !== undefined) {
       this.boundSessionId = patch.boundSessionId
-    }
-    if (
-      patch.bananaModel !== undefined
-      || patch.bananaApiBaseUrl !== undefined
-      || patch.bananaApiKey !== undefined
-    ) {
-      this.banana.updateConfig({
-        model: patch.bananaModel,
-        apiBaseUrl: patch.bananaApiBaseUrl,
-        apiKey: patch.bananaApiKey,
-      })
     }
     const view = this.getConfigView()
     this.notifyConfigUpdated(view)
@@ -344,9 +333,6 @@ export class AgentBridge {
     return {
       autoCallAgent: this.autoCallAgent,
       wakeupCooldownMs: this.wakeupCooldownMs,
-      bananaModel: this.banana.getModel(),
-      bananaApiBaseUrl: this.banana.getApiBaseUrl(),
-      bananaLiveConfigured: this.banana.isLiveConfigured(),
       boundSessionId: this.boundSessionId,
       liveAgentCount: live.length,
       availableSessionIds: live.map(agent => agent.id),

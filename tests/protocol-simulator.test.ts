@@ -10,7 +10,7 @@ import { Banana3ContentService } from '../src/host/banana.ts'
 import { LabLiveSimulator } from '../src/host/simulator.ts'
 
 test('LabLiveSimulator completes full 5-stage 96-well ELISA run with schema-valid Real-World JSON events', () => {
-  const banana = new Banana3ContentService({ getEnvApiKey: () => undefined })
+  const banana = new Banana3ContentService()
   const simulator = new LabLiveSimulator({ banana })
   const emitted: LabRealWorldEvent[] = []
   const stagesSeen = new Set<LabStageId>([simulator.getSnapshot().stage])
@@ -83,7 +83,7 @@ test('LabLiveSimulator completes full 5-stage 96-well ELISA run with schema-vali
 })
 
 test('LabLiveSimulator handles all 3 injectable anomalies and full autonomous recovery to COMPLETED', () => {
-  const banana = new Banana3ContentService({ getEnvApiKey: () => undefined })
+  const banana = new Banana3ContentService()
   const simulator = new LabLiveSimulator({ banana })
   const emitted: LabRealWorldEvent[] = []
   simulator.onEvent(e => emitted.push(LabRealWorldEventSchema.parse(e)))
@@ -190,7 +190,7 @@ test('LabLiveSimulator handles all 3 injectable anomalies and full autonomous re
 })
 
 test('LabLiveSimulator enforces ring buffer bounds across extended runs', () => {
-  const banana = new Banana3ContentService({ getEnvApiKey: () => undefined })
+  const banana = new Banana3ContentService()
   const simulator = new LabLiveSimulator({ banana })
 
   try {

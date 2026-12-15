@@ -20,10 +20,7 @@ import {
 
 export const name = PLUGIN_ID
 
-const hostConfigSchema = LabPluginConfigSchema.extend({
-  bananaApiKey: z.string().optional(),
-  dataDir: z.string().optional(),
-})
+const hostConfigSchema = LabPluginConfigSchema
 
 export type Config = z.input<typeof hostConfigSchema>
 
@@ -80,10 +77,6 @@ export function apply(ctx: HostContextLike, rawConfig: Config = {}): void {
 
   const lifetime = new AbortController()
   const banana = new Banana3ContentService({
-    model: config.bananaModel,
-    apiBaseUrl: config.bananaApiBaseUrl,
-    apiKey: config.bananaApiKey,
-    dataDir: config.dataDir,
     logger,
   })
 
@@ -226,11 +219,9 @@ export function apply(ctx: HostContextLike, rawConfig: Config = {}): void {
   }, `${PLUGIN_ID}: dispose`)
 
   logger.info(
-    '%s host mounted (autoStart=%s, autoCallAgent=%s, bananaModel=%s, liveConfigured=%s)',
+    '%s host mounted (autoStart=%s, autoCallAgent=%s)',
     PLUGIN_ID,
     config.autoStart,
     config.autoCallAgent,
-    banana.getModel(),
-    banana.isLiveConfigured(),
   )
 }
