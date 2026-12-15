@@ -120,7 +120,7 @@ const CSS_TEXT = `
 }
 
 .labLiveRoot {
-  container-type: inline-size;
+  container-type: size;
   container-name: lab-live-panel;
   position: relative;
   display: flex;
@@ -522,8 +522,10 @@ const CSS_TEXT = `
    --------------------------------------------------------------------------- */
 .ll-stage-wrap {
   position: relative;
+  flex: none;
   width: 100%;
-  height: 268px;
+  height: 40cqh;
+  min-height: 220px;
   border-radius: 10px;
   border: 1px solid var(--ll-border);
   background: var(--ll-canvas-bg);
@@ -537,7 +539,8 @@ const CSS_TEXT = `
   padding: 0;
   border: none;
   background: transparent;
-  height: 278px;
+  height: 40cqh;
+  min-height: 220px;
 }
 
 .ll-stage-cell {
@@ -553,13 +556,15 @@ const CSS_TEXT = `
 
 @container lab-live-panel (max-width: 540px) {
   .ll-stage-wrap {
-    height: 232px;
+    height: 40cqh;
+    min-height: 220px;
   }
 
   .ll-stage-wrap.is-split {
     grid-template-columns: 1fr;
-    grid-template-rows: 196px 176px;
-    height: auto;
+    grid-template-rows: 1fr 1fr;
+    height: 40cqh;
+    min-height: 280px;
   }
 }
 
