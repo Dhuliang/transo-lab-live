@@ -95,11 +95,21 @@ interface ClientContextLike {
   readonly sessions?: ClientSessionsLike
   readonly uiSession?: ClientUiSessionLike
   readonly uiWorkspace?: ClientUiWorkspaceLike
+  get?(name: string): unknown
   effect(fn: () => void | (() => void), label?: string): () => void
 }
 
+function readClientService<T>(ctx: ClientContextLike, serviceName: string): T | undefined {
+  if (typeof ctx.get === 'function') {
+    const value = ctx.get(serviceName)
+    if (value !== undefined) return value as T
+  }
+  const direct = (ctx as unknown as Record<string, unknown>)[serviceName]
+  return direct as T | undefined
+}
+
 export const name = `${PLUGIN_ID}-client`
-export const inject = ['slots', 'sidebarRightTabs']
+export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight', 'layout']
 
 function LabLiveIcon({ size = 18 }: { readonly size?: number }): ReactNode {
   const s = typeof size === 'number' ? size : 18
@@ -156,7 +166,7 @@ function createRightTabOpener(ctx: ClientContextLike): {
   }
 
   const attemptOpenWithRetry = (attemptsLeft: number): void => {
-    const sr = ctx.sidebarRight
+    const sr = readClientService<ClientSidebarRightLike>(ctx, 'sidebarRight')
     if (sr === undefined) return
     try {
       sr.openTab(TAB_KIND)
@@ -172,7 +182,7 @@ function createRightTabOpener(ctx: ClientContextLike): {
   }
 
   const scheduleOpenTab = (): void => {
-    const sr = ctx.sidebarRight
+    const sr = readClientService<ClientSidebarRightLike>(ctx, 'sidebarRight')
     if (sr === undefined) return
     clearPending()
 
@@ -212,10 +222,12 @@ function createRightTabOpener(ctx: ClientContextLike): {
 }
 
 function findAvailableSessionId(ctx: ClientContextLike): string | undefined {
-  const currentKey = ctx.uiSession?.adapter?.current?.getSnapshot?.()?.key
+  const uiSession = readClientService<ClientUiSessionLike>(ctx, 'uiSession')
+  const currentKey = uiSession?.adapter?.current?.getSnapshot?.()?.key
   if (typeof currentKey === 'string' && currentKey !== '') return currentKey
 
-  const list = ctx.sessions?.list?.getSnapshot?.()
+  const sessions = readClientService<ClientSessionsLike>(ctx, 'sessions')
+  const list = sessions?.list?.getSnapshot?.()
   if (list === undefined || !Array.isArray(list.ids) || list.ids.length === 0) return undefined
   const nonSubagent = list.ids.find(id => list.byId?.[id]?.origin !== 'subagent')
   return nonSubagent ?? list.ids[0]
@@ -227,28 +239,33 @@ export function apply(ctx: ClientContextLike): void {
   const opener = createRightTabOpener(ctx)
 
   const tryLinkedLaunch = (): boolean => {
-    const currentKey = ctx.uiSession?.adapter?.current?.getSnapshot?.()?.key
-    if (typeof currentKey === 'string' && currentKey !== '' && ctx.layout !== undefined) {
+    const layout = readClientService<ClientLayoutLike>(ctx, 'layout')
+    const uiSession = readClientService<ClientUiSessionLike>(ctx, 'uiSession')
+    const uiWorkspace = readClientService<ClientUiWorkspaceLike>(ctx, 'uiWorkspace')
+    const sidebarRight = readClientService<ClientSidebarRightLike>(ctx, 'sidebarRight')
+
+    const currentKey = uiSession?.adapter?.current?.getSnapshot?.()?.key
+    if (typeof currentKey === 'string' && currentKey !== '' && layout !== undefined) {
       opener.scheduleOpenTab()
-      ctx.layout.selectPanel(null)
+      layout.selectPanel(null)
       return true
     }
 
     const availableId = findAvailableSessionId(ctx)
     if (availableId !== undefined) {
       opener.scheduleOpenTab()
-      if (ctx.uiWorkspace?.openSession !== undefined) {
-        ctx.uiWorkspace.openSession(availableId)
+      if (uiWorkspace?.openSession !== undefined) {
+        uiWorkspace.openSession(availableId)
       } else {
-        ctx.layout?.selectPanel(null)
+        layout?.selectPanel(null)
       }
       return true
     }
 
     // If a session is already mounted on the right sidebar even without session list metadata
-    if (ctx.sidebarRight?.mounted?.getSnapshot() !== undefined) {
+    if (sidebarRight?.mounted?.getSnapshot() !== undefined) {
       opener.scheduleOpenTab()
-      ctx.layout?.selectPanel(null)
+      layout?.selectPanel(null)
       return true
     }
 
@@ -256,11 +273,13 @@ export function apply(ctx: ClientContextLike): void {
   }
 
   const startSessionAndOpenLive = (): void => {
+    const layout = readClientService<ClientLayoutLike>(ctx, 'layout')
+    const uiWorkspace = readClientService<ClientUiWorkspaceLike>(ctx, 'uiWorkspace')
     opener.scheduleOpenTab()
-    if (ctx.uiWorkspace?.startSession !== undefined) {
-      ctx.uiWorkspace.startSession()
+    if (uiWorkspace?.startSession !== undefined) {
+      uiWorkspace.startSession()
     } else {
-      ctx.layout?.selectPanel(null)
+      layout?.selectPanel(null)
     }
   }
 
@@ -369,14 +388,15 @@ export function apply(ctx: ClientContextLike): void {
 
   // 6. Lightweight layout.panelInfo listener so re-selecting `transo-lab-live` triggers linked launch cleanly
   ctx.effect(() => {
-    const panelInfo = ctx.layout?.panelInfo
+    const layout = readClientService<ClientLayoutLike>(ctx, 'layout')
+    const panelInfo = layout?.panelInfo
     if (panelInfo === undefined) return () => { opener.dispose() }
     let lastActive: string | null = panelInfo.getSnapshot().activePanelId
     const unsub = panelInfo.subscribe(() => {
       const nextActive = panelInfo.getSnapshot().activePanelId
       if (nextActive === MAIN_PANEL_ID && lastActive !== MAIN_PANEL_ID) {
         queueMicrotask(() => {
-          if (ctx.layout?.panelInfo?.getSnapshot().activePanelId === MAIN_PANEL_ID) {
+          if (readClientService<ClientLayoutLike>(ctx, 'layout')?.panelInfo?.getSnapshot().activePanelId === MAIN_PANEL_ID) {
             tryLinkedLaunch()
           }
         })

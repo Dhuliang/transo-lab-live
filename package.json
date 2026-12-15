@@ -1,6 +1,6 @@
 {
   "name": "@transo/transo-lab-live",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "author": "Transo",
   "description": "Real-time wet-lab digital twin and automated liquid-handling workstation plugin for Transo DSH with a Three.js 3D deck, Nano Banana optical camera captures, live telemetry, and autonomous DSH agent wakeup.",
@@ -54,7 +54,9 @@
     "watch": "tsdown --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "verify": "node scripts/verify-plugin.mjs"
+    "verify": "node scripts/verify-plugin.mjs",
+    "link:dev": "node scripts/dev-link.mjs",
+    "unlink:dev": "node scripts/dev-link.mjs --remove"
   },
   "engines": {
     "node": ">=22",
